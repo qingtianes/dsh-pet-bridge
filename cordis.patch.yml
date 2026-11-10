@@ -1,0 +1,6 @@
+# dsh-pet-bridge 挂载声明
+# id 必须与包名一致；这一行不能写行尾注释
+
+- insert:
+    - id: dsh-pet-bridge
+      name: 'dsh-pet-bridge'
