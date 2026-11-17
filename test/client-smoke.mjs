@@ -286,14 +286,19 @@ const fakeCtx = {
       return r
     },
     register(options, component) {
-      registrations.push({ name: options.name, key: options.key, component })
+      // 2026-11-15：settings.section 需要 id/order/label/children，一并记下来
+      registrations.push({ name: options.name, key: options.key, id: options.id, order: options.order, label: options.label, children: options.children, component })
       return () => {}
     },
   },
 }
 mod.apply(fakeCtx)
 const regs = registrations.filter((r) => r.component !== undefined)
-check('注册了 2 个槽位', regs.length === 2, regs.map((r) => r.name))
+// 2026-11-15：加了「更多 → 设置」整页入口，槽位从 2 个变 3 个
+check('注册了 3 个槽位', regs.length === 3, regs.map((r) => r.name))
+const sectReg = regs.find((r) => r.name === 'settings.section')
+check('settings.section 存在（设置页入口）', sectReg !== undefined && sectReg.id === 'pet-bridge', sectReg && sectReg.id)
+check('settings.section 有标签', sectReg !== undefined && typeof sectReg.label === 'function' && sectReg.label() === '桌宠桥', sectReg && typeof sectReg.label === 'function' ? sectReg.label() : '?')
 const bundleReg = regs.find((r) => r.name === 'plugins.bundle.config')
 const rowReg = regs.find((r) => r.name === 'plugins.row.config')
 check('plugins.bundle.config key = 包名', bundleReg !== undefined && bundleReg.key === 'dsh-pet-bridge', bundleReg && bundleReg.key)
