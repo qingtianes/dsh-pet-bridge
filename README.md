@@ -1,8 +1,19 @@
 # dsh-pet-bridge
 
-[DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) 桥接插件，配合桌宠加强版 **[dsh-pet-extended](https://github.com/qingtianes/dsh-pet-extended)** 使用：把你在桌面桌宠里发的文字、图片、三连戳与语音转写投递到绑定的 DSH / QQBot 会话，并把回复、情绪动作、移动与 7 个桌宠工具同步回桌面。
+[DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) 桥接插件，用来把桌面桌宠接入你在 DSH / QQBot 里养的同一个会话（同一份记忆、同一个角色），并向该会话注册 7 个桌宠互动工具与语音识别复用接口。
 
-支持**同机安装**（DSH 与桌宠在同一台电脑）和**跨机安装**（例如 DSH 跑在 NAS / 服务器，桌宠跑在个人电脑），靠 6 位短期配对码握手并自动上报桌宠能力令牌，无需共享文件系统。
+> **先搞懂三边配套关系（10 秒看懂）**
+> 本插件本身**不包含**桌宠桌面程序，也不直接对接未打补丁的原版桌宠；它属于下面三件套里的 **③ DSH 侧桥插件**：
+>
+> | 编号 | 项目仓库 | 装在哪 | 作用 |
+> |---|---|---|---|
+> | **①** | **[PC2005-cloud/dsh-pet](https://github.com/PC2005-cloud/dsh-pet)**（官方原版 v0.4.14 绿色包） | 你的电脑 | 提供桌宠桌面本体与全部原版动画素材 |
+> | **②** | **[qingtianes/dsh-pet-extended](https://github.com/qingtianes/dsh-pet-extended)**（加强补丁 / Windows 补丁器 EXE） | 覆盖到 ① 的代码层 | 给原版桌宠加上「连接 DSH 桥插件」、13 家 TTS、6 选 STT、常驻聊天框、托盘复位等能力 |
+> | **③** | **[qingtianes/dsh-pet-bridge](https://github.com/qingtianes/dsh-pet-bridge)**（本仓库） | 跑着会话的 DSH（本机或 NAS/服务器） | 接收桌宠发来的文字/图片/语音/三连戳，并把回复、气泡、动作与 7 个桌宠工具推回桌面 |
+>
+> 支持**同机安装**（DSH 与桌宠在同一台电脑）和**跨机安装**（例如 DSH 跑在 NAS / 服务器，桌宠跑在个人电脑），靠 6 位短期配对码握手并自动上报桌宠能力令牌，无需共享文件系统。
+
+![桌宠加强生态三件套分工与部署架构](docs/images/architecture.png)
 
 ---
 
@@ -16,7 +27,9 @@
 
 ---
 
-## 安装方式
+## 安装方式（DSH 侧）
+
+> 💡 还没装电脑端的加强版桌宠？请先按 **[dsh-pet-extended 安装指南](https://github.com/qingtianes/dsh-pet-extended/blob/master/docs/INSTALL-%E6%96%B0%E7%94%A8%E6%88%B7.md)** 解压官方 `dsh-pet v0.4.14` 绿色包并用单文件补丁器 EXE 打上补丁。
 
 ### 方式一：DSH 图形界面一键安装（推荐）
 
@@ -65,7 +78,7 @@ curl http://127.0.0.1:<DSH端口>/pet-bridge/health
   name: dsh-pet-bridge
   config:
     enabled: true
-    # 桌宠独立模式地址（同机填 127.0.0.1，跨机填电脑局域网 IP）
+    # 桌宠地址（同机填 127.0.0.1，跨机填电脑局域网 IP；加强版默认首选端口 18755）
     petUrl: "http://127.0.0.1:18755/dsh-pet-7340"
     # 跨机或由桌宠配对自动写入令牌时使用，同机也可留空
     petTokenFile: ""
@@ -79,9 +92,10 @@ curl http://127.0.0.1:<DSH端口>/pet-bridge/health
 
 ### 2. 与桌宠配对
 
-1. 启动桌宠加强版 **[dsh-pet-extended](https://github.com/qingtianes/dsh-pet-extended)**。
-   - 跨机场景（桌宠与 DSH 不在同一台机器）：启动桌宠时设置环境变量 `DSH_PET_HOST=0.0.0.0`，让桥能通过局域网访问桌宠（桌宠对非本机请求除 `/health` 外强制校验 `x-dsh-pet-token`）。
-2. 打开桌宠设置页 → **配置** → **连接 DSH 桥插件**：
+1. 启动已打补丁的桌宠（**[PC2005-cloud/dsh-pet](https://github.com/PC2005-cloud/dsh-pet)** v0.4.14 + **[qingtianes/dsh-pet-extended](https://github.com/qingtianes/dsh-pet-extended)**）：
+   - **同机场景**：直接双击 `dsh-pet.exe`（或 `node lib/standalone.js --port 18755`）。
+   - **跨机场景（如 DSH 跑在 NAS / 另一台机器）**：使用补丁器勾选生成的 **`启动桌宠-允许局域网桥接.cmd`**（或设置 `DSH_PET_HOST=0.0.0.0`），让桥能经局域网回推桌宠工具（桌宠对非本机请求除 `/health` 外强制校验 `x-dsh-pet-token`）。
+2. 右键桌面桌宠 → **打开 AI 设置** → **配置** → **连接 DSH 桥插件**：
    - **同机**：选「这台电脑」→ 点 **连接**（自动发现端口并完成配对与令牌注册）。
    - **局域网 / 公网**：选「另一台电脑 / 服务器」→ 填 DSH 地址与端口 → 点 **连接**；如开启手动配对码，在浏览器打开 `http://<DSH地址>/pet-bridge/pair` 抄取 6 位短期码填入即可。
 3. 配对成功后，桌宠会自动通过 `POST /pet-bridge/register` 将本次运行的 `x-dsh-pet-token` 写入 DSH 侧的 `<DSH_HOME>/pet-bridge/pet-token.json`，此后桌宠重启也会随就绪心跳自动续传，无需重启 DSH。
@@ -106,7 +120,7 @@ curl http://127.0.0.1:<DSH端口>/pet-bridge/health
 | `scope` | `workspace` | `workspace`（按工作目录子串）或 `session`（指定会话 ID） |
 | `workspaceMatch` | `dsh-qqbot` | `scope=workspace` 时的目录匹配子串 |
 | `sessionIds` | `[]` | `scope=session` 时的会话 ID 列表（前 8 位即可） |
-| `petUrl` | `http://127.0.0.1:18740/dsh-pet-7340` | 桌宠 HTTP 地址（使用 `dsh-pet-extended` 默认端口 `18755` 时改为 `18755`） |
+| `petUrl` | `http://127.0.0.1:18740/dsh-pet-7340` | 桌宠 HTTP 地址（配合 `dsh-pet-extended` 默认端口 `18755` 时改为 `18755`） |
 | `petTokenFile` | `""` | 桌宠令牌 JSON 路径（配对自动注册时由插件写入 `<binding同目录>/pet-token.json`） |
 | `pairingRequired` | `true` | 校验 `/pet-bridge/chat` 与 `/poke` 的配对凭证（跨网必须保持 `true`） |
 | `dispatch` | `true` | 是否向桌宠推送气泡与动作 |
@@ -118,6 +132,6 @@ curl http://127.0.0.1:<DSH端口>/pet-bridge/health
 
 ## 关联项目与许可
 
-- 桌宠端加强补丁集：[qingtianes/dsh-pet-extended](https://github.com/qingtianes/dsh-pet-extended)
-- 上游原版桌宠：[PC2005-cloud/dsh-pet](https://github.com/PC2005-cloud/dsh-pet)
+- 官方原版桌宠（底座与素材）：[PC2005-cloud/dsh-pet](https://github.com/PC2005-cloud/dsh-pet)
+- 桌宠端加强补丁与 Windows 补丁器：[qingtianes/dsh-pet-extended](https://github.com/qingtianes/dsh-pet-extended)
 - License: [MIT](LICENSE)
