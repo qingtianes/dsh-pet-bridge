@@ -1,7 +1,7 @@
 {
   "name": "dsh-pet-bridge",
   "version": "0.1.0",
-  "description": "DeepSeek Harness bridge plugin for dsh-pet-extended: binds desktop pet chat, actions, voice STT, and 7 pet tools to selected DSH/QQBot sessions.",
+  "description": "基于 PC2005-cloud/dsh-pet 开发的加强补丁项目 qingtianes/dsh-pet-extended 的配套 DSH 桥接插件：绑定 DSH/QQBot 会话共享记忆，注册 7 个桌宠工具并复用语音识别。 / DSH bridge plugin for qingtianes/dsh-pet-extended (built on PC2005-cloud/dsh-pet).",
   "keywords": [
     "dsh",
     "dsh-plugin",

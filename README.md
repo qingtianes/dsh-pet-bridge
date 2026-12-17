@@ -1,6 +1,6 @@
 # dsh-pet-bridge
 
-[DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) 桥接插件，用来把桌面桌宠接入你在 DSH / QQBot 里养的同一个会话（同一份记忆、同一个角色），并向该会话注册 7 个桌宠互动工具与语音识别复用接口。
+基于 **[PC2005-cloud/dsh-pet](https://github.com/PC2005-cloud/dsh-pet)** 开发的加强补丁项目 **[qingtianes/dsh-pet-extended](https://github.com/qingtianes/dsh-pet-extended)** 的配套 [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) 桥接插件：把桌面桌宠绑定到你在 DSH / QQBot 里养的指定会话（共享同一份记忆、同一个角色），向该会话注册 7 个桌宠工具（`pet_say` / `pet_action` / `pet_move` / `pet_where` / `pet_go` / `pet_screenshot` / `pet_hug`），支持同机与跨机 6 位配对码握手，并可复用 DSH 已启用的语音识别服务。
 
 > **先搞懂三边配套关系（10 秒看懂）**
 > 本插件本身**不包含**桌宠桌面程序，也不直接对接未打补丁的原版桌宠；它属于下面三件套里的 **③ DSH 侧桥插件**：
