@@ -132,7 +132,48 @@ for (const t of tools) {
 }
 ok(typeof handlers['agent/pre-step'] === 'function', '挂上了 agent/pre-step（注入规则用）')
 
-console.log('\n=== 4. 清理（调 disposer 不应抛错）===')
+console.log('\n=== 4. 规则注入去重（省上下文寿命） ===')
+const preStep = handlers['agent/pre-step']
+const makeAgent = (events, nodes) => ({
+  sessionId: 'test-session',
+  session: {
+    surface: { nodes },
+    snapshotEvents: () => events,
+  },
+})
+const runStep = async (agent) =>
+  preStep({ agent, turn: 1, step: 1 }, async () => ({ kind: 'enter', messages: [] }))
+
+// 第 1 轮：无历史规则 → 正常注入 1 条
+const first = await runStep(makeAgent([], []))
+ok(first.messages.length === 1, `第 1 轮注入 1 条（实际 ${first.messages.length}）`)
+const ruleText = first.messages[0].content[0].text
+const ruleMsg = (seq, text) => ({
+  type: 'user/message',
+  seq,
+  data: { role: 'user', content: [{ type: 'text', text }], source: { kind: 'pet-bridge', form: 'snapshot' } },
+})
+
+// 第 2 轮：相同规则仍在活跃 surface → 跳过不重复追加
+const second = await runStep(makeAgent([ruleMsg(1, ruleText)], [1]))
+ok(second.messages.length === 0, `第 2 轮同规则仍在 surface → 跳过（实际 ${second.messages.length}）`)
+
+// 第 3 轮：压缩后旧 seq 不再位于 surface → 自动补注 1 条
+const third = await runStep(makeAgent([ruleMsg(1, ruleText)], [2]))
+ok(third.messages.length === 1, `压缩移除后自动补注 1 条（实际 ${third.messages.length}）`)
+
+// 第 4 轮：最新一条活跃规则正文不同（即使更早有同正文）→ 重新注入
+const fourth = await runStep(makeAgent([ruleMsg(1, ruleText), ruleMsg(2, '旧版规则')], [1, 2]))
+ok(fourth.messages.length === 1, `最新活跃规则不同 → 重新注入 1 条（实际 ${fourth.messages.length}）`)
+
+// 第 5 轮：老版本/桩 session 没有 surface 或 snapshotEvents → 安全回落仍注入
+const fifth = await runStep({ sessionId: 'test-session', session: {} })
+ok(fifth.messages.length === 1, `无 surface/snapshotEvents → 回落注入 1 条（实际 ${fifth.messages.length}）`)
+
+ok(mod.hasActiveBridgeRule(makeAgent([ruleMsg(1, ruleText)], [1]), ruleText) === true, 'hasActiveBridgeRule 命中返回 true')
+ok(mod.hasActiveBridgeRule(makeAgent([ruleMsg(1, ruleText)], [1]), '其他正文') === false, 'hasActiveBridgeRule 不一致返回 false')
+
+console.log('\n=== 5. 清理（调 disposer 不应抛错）===')
 let cleanupErr = null
 try {
   for (const d of effects) await d()

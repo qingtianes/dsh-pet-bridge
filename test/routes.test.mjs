@@ -78,6 +78,7 @@ const logs = []
 const deps = {
   log: (l) => logs.push(l),
   bindingPath,
+  sessionsRoot: join(dir, 'no-such-sessions-dir'),
   injectUserText: async (text) => ({ ok: true, sessionId: 'session-test-0001', text }),
   hear: async () => ({ ok: true, text: '你好世界' }),
   onPetReady: () => 0,
@@ -199,6 +200,11 @@ try {
   ok(cfgRemoteAuthed.status === 200 && cfgRemoteAuthed.json?.ok === true, '模拟 DSH 0.3.0+：已登录远程访问 /config → 200')
   const pairRemoteAuthed = await get('/pair?json=1', { 'x-fake-dsh-auth': 'ok', 'x-forwarded-for': '203.0.113.10' })
   ok(pairRemoteAuthed.status === 403, '/pair GET 仍限本机或内网（公网即便带登录态也 403）')
+  const emptySessions = await get('/sessions', { 'x-fake-dsh-auth': 'ok' })
+  ok(
+    emptySessions.status === 200 && emptySessions.json?.ok === true && emptySessions.json?.total === 0 && Array.isArray(emptySessions.json?.sessions),
+    `sessions/ 目录不存在时回空列表 200（实际 ${emptySessions.status}）`,
+  )
 
   console.log('\n=== 10. 关掉配对则不校验 ===')
   await new Promise((r) => server.close(r))

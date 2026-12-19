@@ -31,7 +31,8 @@
     "lib",
     "cordis.patch.yml",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "docs/images/architecture.png"
   ],
   "engines": {
     "node": ">=22.0.0"
