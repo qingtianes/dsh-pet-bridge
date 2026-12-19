@@ -16,7 +16,7 @@ import { createServer } from 'node:http'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { registerPetBridgeRoutes, ROUTE_PREFIX } from '../lib/routes.js'
+import { bridgeAuthPolicy, registerPetBridgeRoutes, ROUTE_PREFIX } from '../lib/routes.js'
 
 let pass = 0
 let fail = 0
@@ -30,11 +30,13 @@ const ok = (cond, label, extra = '') => {
   }
 }
 
-/** 起一个只挂桥路由的临时服务 */
-async function startBridge(deps) {
+let registeredSpec = null
+/** 起一个只挂桥路由的临时服务（支持 simulatePeer 模拟 DSH 0.3.0+ 宿主鉴权注入） */
+async function startBridge(deps, { simulateAuth = false } = {}) {
   const routes = []
   const webServer = {
     register(spec) {
+      registeredSpec = spec
       routes.push(spec)
       return () => {}
     },
@@ -46,6 +48,16 @@ async function startBridge(deps) {
       const match = r.kind === 'exact' ? url.pathname === r.path : url.pathname.startsWith(r.path)
       if (match) {
         res.setHeader('access-control-allow-origin', '*')
+        if (simulateAuth && typeof r.auth === 'function') {
+          const policy = r.auth({ url, method: req.method, headers: req.headers, transport: 'http' })
+          if (policy === 'required' && req.headers['x-fake-dsh-auth'] !== 'ok') {
+            res.writeHead(401, { 'content-type': 'text/plain; charset=utf-8' })
+            res.end('unauthorized')
+            return
+          }
+          const peer = req.headers['x-fake-dsh-auth'] === 'ok' ? { id: 'peer-1' } : undefined
+          return r.handler(req, res, peer)
+        }
         return r.handler(req, res)
       }
     }
@@ -67,10 +79,12 @@ const deps = {
   log: (l) => logs.push(l),
   bindingPath,
   injectUserText: async (text) => ({ ok: true, sessionId: 'session-test-0001', text }),
+  hear: async () => ({ ok: true, text: '你好世界' }),
+  onPetReady: () => 0,
   pairingRequired: true,
 }
 
-const { server, base } = await startBridge(deps)
+const { server, base } = await startBridge(deps, { simulateAuth: true })
 console.log(`\n临时桥地址：${base}\n`)
 
 const get = async (path, headers) => {
@@ -152,18 +166,41 @@ try {
   const headerAuth = await post('/chat', { text: '再来' }, { 'x-pet-bridge-token': secret })
   ok(headerAuth.status === 200 && headerAuth.json?.ok === true, 'x-pet-bridge-token 头写法也能过')
 
-  console.log('\n=== 7. /poke 鉴权 ===')
+  console.log('\n=== 7. /poke /hear /ready 鉴权 ===')
   const pokeNoAuth = await post('/poke', { count: 1 })
-  ok(pokeNoAuth.status === 401, '不带密钥 → 401')
+  ok(pokeNoAuth.status === 401, 'poke 不带密钥 → 401')
   const pokeOk = await post('/poke', { count: 1 }, { authorization: 'Bearer ' + secret })
-  ok(pokeOk.status === 200 && pokeOk.json?.ok === true, '对密钥 → 200')
+  ok(pokeOk.status === 200 && pokeOk.json?.ok === true, 'poke 对密钥 → 200')
+  const hearNoAuth = await post('/hear', { audio: 'AAAA' })
+  ok(hearNoAuth.status === 401, 'hear 不带密钥 → 401')
+  const hearOk = await post('/hear', { audio: 'AAAA' }, { authorization: 'Bearer ' + secret })
+  ok(hearOk.status === 200 && hearOk.json?.text === '你好世界', 'hear 对密钥 → 200')
+  const readyNoAuth = await post('/ready', {})
+  ok(readyNoAuth.status === 401, 'ready 不带密钥 → 401')
+  const readyOk = await post('/ready', {}, { authorization: 'Bearer ' + secret })
+  ok(readyOk.status === 200 && readyOk.json?.ok === true, 'ready 对密钥 → 200')
 
   console.log('\n=== 8. /health 不需要密钥 ===')
   const health = await get('/health')
   ok(health.status === 200, `health 200（实际 ${health.status}）`)
   ok(health.json?.name === 'dsh-pet-bridge', 'health name 正确')
 
-  console.log('\n=== 9. 关掉配对则不校验 ===')
+  console.log('\n=== 9. DSH 0.3.0+ auth 策略选择器 ===')
+  ok(registeredSpec && registeredSpec.auth === bridgeAuthPolicy, 'webServer.register 已传入 auth: bridgeAuthPolicy')
+  for (const p of ['/pet-bridge', '/pet-bridge/health', '/pet-bridge/pair', '/pet-bridge/chat', '/pet-bridge/poke', '/pet-bridge/hear', '/pet-bridge/ready', '/pet-bridge/register']) {
+    ok(bridgeAuthPolicy({ url: new URL(`http://x${p}`) }) === 'anonymous', `policy ${p} === anonymous`)
+  }
+  for (const p of ['/pet-bridge/sessions', '/pet-bridge/config', '/pet-bridge/status', '/pet-bridge/unknown', '/pet-bridge/health/extra']) {
+    ok(bridgeAuthPolicy({ url: new URL(`http://x${p}`) }) === 'required', `policy ${p} === required`)
+  }
+  const cfgNoDshAuth = await get('/config')
+  ok(cfgNoDshAuth.status === 401, '模拟 DSH 0.3.0+：/config 未登录 → 401')
+  const cfgRemoteAuthed = await get('/config', { 'x-fake-dsh-auth': 'ok', 'x-forwarded-for': '203.0.113.10' })
+  ok(cfgRemoteAuthed.status === 200 && cfgRemoteAuthed.json?.ok === true, '模拟 DSH 0.3.0+：已登录远程访问 /config → 200')
+  const pairRemoteAuthed = await get('/pair?json=1', { 'x-fake-dsh-auth': 'ok', 'x-forwarded-for': '203.0.113.10' })
+  ok(pairRemoteAuthed.status === 403, '/pair GET 仍限本机或内网（公网即便带登录态也 403）')
+
+  console.log('\n=== 10. 关掉配对则不校验 ===')
   await new Promise((r) => server.close(r))
   const { server: s2, base: base2 } = await startBridge({ ...deps, pairingRequired: false })
   try {
