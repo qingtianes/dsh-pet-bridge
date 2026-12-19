@@ -123,9 +123,9 @@ ok(
   routes.some((r) => typeof r.path === 'string' && r.path.includes('/pet-bridge')),
   '路由前缀是 /pet-bridge',
 )
-ok(tools.length === 3, `注册了 ${tools.length} 个工具（应为 3）`)
+ok(tools.length === 7, `注册了 ${tools.length} 个工具（应为 7）`)
 const names = tools.map((t) => t.name).sort().join(',')
-ok(names === 'pet_action,pet_move,pet_say', `工具名：${names}`)
+ok(names === 'pet_action,pet_go,pet_hug,pet_move,pet_say,pet_screenshot,pet_where', `工具名：${names}`)
 for (const t of tools) {
   const o = t.output || {}
   ok(!!o.schema && typeof o.render === 'function', `${t.name} 有 output.schema + render`)
